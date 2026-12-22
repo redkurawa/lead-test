@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hubungi Kami</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1rem; color: #17202a; }
+    label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
+    input, textarea { box-sizing: border-box; width: 100%; padding: .7rem; border: 1px solid #9aa4ae; border-radius: .4rem; font: inherit; }
+    button { margin-top: 1rem; padding: .7rem 1rem; border: 0; border-radius: .4rem; background: #155eef; color: white; font: inherit; cursor: pointer; }
+    #result { min-height: 1.5em; }
+    iframe { width: 100%; min-height: 3rem; border: 1px solid #d0d5dd; margin-top: .5rem; }
+  </style>
+</head>
+<body>
+  <h1>Hubungi Kami</h1>
+  <p>Isi formulir ini dan tim kami akan menghubungi Anda.</p>
+  <form id="lead-form" action="https://n8n.ainu-hadar.ts.net/webhook/lead-capture" method="post" enctype="application/x-www-form-urlencoded" target="webhook-response">
+    <label for="name">Nama</label>
+    <input id="name" name="name" autocomplete="name" required>
+
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>
+
+    <label for="company">Perusahaan</label>
+    <input id="company" name="company" autocomplete="organization">
+
+    <label for="phone">Telepon</label>
+    <input id="phone" name="phone" type="tel" autocomplete="tel">
+
+    <label for="message">Pesan</label>
+    <textarea id="message" name="message" rows="4"></textarea>
+
+    <button type="submit">Kirim</button>
+  </form>
+  <p id="result" role="status" aria-live="polite">Respons webhook akan tampil di bawah setelah pengiriman.</p>
+  <iframe name="webhook-response" title="Respons webhook"></iframe>
+  <script>
+    // Menggunakan submit form biasa (URL-encoded) agar browser tidak melakukan CORS preflight.
+    // Webhook saat ini membalas segera dengan “Workflow got started.”
+    const form = document.getElementById('lead-form');
+    const result = document.getElementById('result');
+    const frame = document.querySelector('iframe[name="webhook-response"]');
+    form.addEventListener('submit', () => {
+      result.textContent = 'Mengirim…';
+      form.querySelector('button').disabled = true;
+    });
+    frame.addEventListener('load', () => {
+      if (form.querySelector('button').disabled) {
+        result.textContent = 'Webhook merespons. Periksa respons di panel bawah.';
+        form.querySelector('button').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
