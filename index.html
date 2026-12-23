@@ -1,55 +1,114 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hubungi Kami</title>
+  <title>Lead Capture Demo | n8n</title>
   <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1rem; color: #17202a; }
-    label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
-    input, textarea { box-sizing: border-box; width: 100%; padding: .7rem; border: 1px solid #9aa4ae; border-radius: .4rem; font: inherit; }
-    button { margin-top: 1rem; padding: .7rem 1rem; border: 0; border-radius: .4rem; background: #155eef; color: white; font: inherit; cursor: pointer; }
-    #result { min-height: 1.5em; }
-    iframe { width: 100%; min-height: 3rem; border: 1px solid #d0d5dd; margin-top: .5rem; }
+    * { box-sizing: border-box; }
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 3rem 1rem; background: #f3f5f4; color: #18211e; }
+    main { max-width: 32rem; margin: auto; }
+    h1 { margin: 0; font-size: 2rem; letter-spacing: -.02em; }
+    .intro { margin: .25rem 0 1.5rem; color: #5b6863; }
+    form, #result { background: #fff; border-radius: .9rem; padding: 1.5rem; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1rem; }
+    label { display: block; margin-bottom: 1rem; font-size: .875rem; font-weight: 600; }
+    label span { font-weight: 400; color: #5b6863; }
+    input, textarea { display: block; width: 100%; margin-top: .35rem; padding: .65rem .75rem; border: 1px solid #cfd8d4; border-radius: .5rem; font: inherit; font-size: 1rem; font-weight: 400; }
+    textarea { resize: vertical; }
+    input:focus, textarea:focus, button:focus-visible { outline: 2px solid #0f7b5f; outline-offset: 1px; }
+    button { width: 100%; padding: .75rem; border: 0; border-radius: .5rem; background: #0f7b5f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { margin-top: 1rem; border-left: 4px solid #0f7b5f; overflow-wrap: anywhere; }
+    #result.error { border-left-color: #b42318; }
+    #result h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+    #result p { margin: .2rem 0; }
+    #result p.gap { margin-top: .9rem; }
   </style>
 </head>
 <body>
-  <h1>Hubungi Kami</h1>
-  <p>Isi formulir ini dan tim kami akan menghubungi Anda.</p>
-  <form id="lead-form" action="https://n8n.ainu-hadar.ts.net/webhook/lead-capture" method="post" enctype="application/x-www-form-urlencoded" target="webhook-response">
-    <label for="name">Nama</label>
-    <input id="name" name="name" autocomplete="name" required>
+  <main>
+    <h1>Lead Capture Demo</h1>
+    <p class="intro">This form sends a lead to an n8n Lead Capture workflow and shows the scoring result.</p>
 
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required>
+    <form id="lead-form" action="https://n8n.ainu-hadar.ts.net/webhook/lead-capture" method="post">
+      <div class="row">
+        <label>Name <input name="name" autocomplete="name" required></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required></label>
+        <label>Company <span>(optional)</span> <input name="company" autocomplete="organization"></label>
+        <label>Phone <span>(optional)</span> <input name="phone" type="tel" autocomplete="tel"></label>
+      </div>
+      <label>Message <span>(optional)</span> <textarea name="message" rows="4"></textarea></label>
+      <button type="submit">Send message</button>
+    </form>
 
-    <label for="company">Perusahaan</label>
-    <input id="company" name="company" autocomplete="organization">
+    <section id="result" aria-live="polite" hidden></section>
+  </main>
 
-    <label for="phone">Telepon</label>
-    <input id="phone" name="phone" type="tel" autocomplete="tel">
-
-    <label for="message">Pesan</label>
-    <textarea id="message" name="message" rows="4"></textarea>
-
-    <button type="submit">Kirim</button>
-  </form>
-  <p id="result" role="status" aria-live="polite">Respons webhook akan tampil di bawah setelah pengiriman.</p>
-  <iframe name="webhook-response" title="Respons webhook"></iframe>
   <script>
-    // Menggunakan submit form biasa (URL-encoded) agar browser tidak melakukan CORS preflight.
-    // Webhook saat ini membalas segera dengan “Workflow got started.”
     const form = document.getElementById('lead-form');
+    const button = form.querySelector('button');
     const result = document.getElementById('result');
-    const frame = document.querySelector('iframe[name="webhook-response"]');
-    form.addEventListener('submit', () => {
-      result.textContent = 'Mengirim…';
-      form.querySelector('button').disabled = true;
-    });
-    frame.addEventListener('load', () => {
-      if (form.querySelector('button').disabled) {
-        result.textContent = 'Webhook merespons. Periksa respons di panel bawah.';
-        form.querySelector('button').disabled = false;
+
+    // Alasan skor dari n8n berbahasa Indonesia, diterjemahkan untuk tampilan
+    const reasons = {
+      'Email korporat': 'Company email',
+      'Ada perusahaan': 'Company provided',
+      'Ada telepon': 'Phone provided',
+      'Menanyakan harga': 'Asked about pricing',
+      'Sumber webhook lengkap': 'Complete web form',
+      'Data minim': 'Not enough data'
+    };
+    const translate = text => Object.entries(reasons)
+      .reduce((out, [id, en]) => out.replace(id, en), text);
+
+    // textContent dipakai agar isian pengunjung tidak dijalankan sebagai HTML
+    function add(tag, text, className) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      if (className) el.className = className;
+      result.append(el);
+    }
+
+    function show(title, lines, isError) {
+      result.replaceChildren();
+      result.className = isError ? 'error' : '';
+      result.hidden = false;
+      add('h2', title);
+      lines.forEach(([text, gap]) => add('p', text, gap ? 'gap' : ''));
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      button.disabled = true;
+      button.textContent = 'Sending…';
+      result.hidden = true;
+
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new URLSearchParams(new FormData(form))
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'The request failed.');
+
+        show('🚨 New lead', [
+          ['Name: ' + data.name],
+          ['Email: ' + data.email],
+          ['Company: ' + (data.company || '-')],
+          [`Score: ${data.lead_score} (${data.lead_tier})`, true],
+          ['Reason: ' + translate(data.scoring_reason)],
+          ['Assigned to: ' + data.assigned_to, true]
+        ]);
+        form.reset();
+      } catch (error) {
+        show('No result received', [
+          [error.message],
+          ['Your message may still have arrived, so check before sending it again.', true]
+        ], true);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Send message';
       }
     });
   </script>
